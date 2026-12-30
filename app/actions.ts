@@ -20,31 +20,192 @@ async function passesTurnstile(fd: FormData) {
   );
 }
 
+async function siteOrigin() {
+  const configured = (process.env.NEXT_PUBLIC_SITE_URL || "").replace(/\/$/, "");
+  if (configured) return configured;
+  const h = await headers();
+  const host = h.get("x-forwarded-host") || h.get("host");
+  const proto = h.get("x-forwarded-proto") || "https";
+  return host ? `${proto}://${host}` : "http://localhost:3000";
+}
+
+const emailOf = (fd: FormData) => clean(fd.get("email"), 254).toLowerCase();
+const validEmail = (e: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e);
+
+function authErrorGuidance(message: string) {
+  const m = message.toLowerCase();
+  if (m.includes("already registered") || m.includes("already exists") || m.includes("user already"))
+    return "An account with this email already exists. Log in instead, or use Forgot password if you don't remember it.";
+  if (m.includes("email not confirmed") || m.includes("not confirmed"))
+    return "Your email is not confirmed yet. Open the confirmation link we emailed you, or resend it below.";
+  if (m.includes("invalid login credentials"))
+    return "Email or password is incorrect. If you signed up with Google, Facebook or phone OTP, use that option below — or reset your password.";
+  if (m.includes("provider") && (m.includes("not enabled") || m.includes("disabled") || m.includes("unsupported")))
+    return "That login option is not enabled yet in Supabase. Use email/password for now (owner: see README auth setup).";
+  if (m.includes("phone") || m.includes("sms") || m.includes("otp"))
+    return "Phone OTP is not available yet — an SMS provider must be enabled in Supabase first (see README). Use email, Google or Facebook for now.";
+  return message;
+}
+
 export async function signUp(fd: FormData) {
   if (fd.get("agree_terms") !== "on")
     redirect("/signup?error=" + enc("Please confirm you are 18+ and agree to the Terms and Privacy Policy."));
   if (!(await passesTurnstile(fd)))
     redirect("/signup?error=" + enc("Bot check failed. Please try again."));
+  const email = emailOf(fd);
+  if (!validEmail(email)) redirect("/signup?error=" + enc("Enter a valid email address."));
+  const origin = await siteOrigin();
   const s = await createClient();
   const { data, error } = await s.auth.signUp({
-    email: clean(fd.get("email"), 254).toLowerCase(),
+    email,
     password: String(fd.get("password") || ""),
-    options: { data: { full_name: clean(fd.get("full_name"), 100) } },
+    options: {
+      data: { full_name: clean(fd.get("full_name"), 100) },
+      emailRedirectTo: `${origin}/auth/callback?next=/dashboard`,
+    },
   });
-  if (error) redirect(`/signup?error=${enc(error.message)}`);
+  if (error) {
+    const exists = /already|exists/i.test(error.message);
+    redirect(`/signup?error=${enc(authErrorGuidance(error.message))}&email=${enc(email)}${exists ? "&exists=1" : ""}`);
+  }
+  // Supabase returns a user with no identities (and no session) when the
+  // email is already registered and confirmation is required — it does not
+  // error, to avoid account enumeration. Surface helpful guidance.
+  if (!data.session && data.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) {
+    redirect(`/signup?exists=1&email=${enc(email)}&error=${enc(authErrorGuidance("User already registered"))}`);
+  }
   revalidatePath("/", "layout");
-  redirect(data.session ? "/dashboard" : "/login?message=" + enc("Check your email to confirm, then log in."));
+  if (data.session) redirect("/dashboard?message=" + enc("Account created — welcome! Set up your café below."));
+  redirect(`/signup?confirm=1&email=${enc(email)}&message=${enc(
+    `Account created for ${email}. We have emailed you a confirmation link — open it to activate your account, then log in. Check spam/promotions if it doesn't arrive in a few minutes.`
+  )}`);
 }
 
 export async function signIn(fd: FormData) {
   if (!(await passesTurnstile(fd)))
     redirect("/login?error=" + enc("Bot check failed. Please try again."));
+  const email = emailOf(fd);
   const s = await createClient();
   const { error } = await s.auth.signInWithPassword({
-    email: clean(fd.get("email"), 254).toLowerCase(),
+    email,
     password: String(fd.get("password") || ""),
   });
-  if (error) redirect(`/login?error=${enc(error.message)}`);
+  if (error) {
+    const unconfirmed = /not confirmed/i.test(error.message);
+    redirect(`/login?error=${enc(authErrorGuidance(error.message))}&email=${enc(email)}${unconfirmed ? "&unconfirmed=1" : ""}`);
+  }
+  revalidatePath("/", "layout");
+  redirect("/dashboard");
+}
+
+export async function requestPasswordReset(fd: FormData) {
+  if (!(await passesTurnstile(fd)))
+    redirect("/forgot-password?error=" + enc("Bot check failed. Please try again."));
+  const email = emailOf(fd);
+  if (!validEmail(email)) redirect("/forgot-password?error=" + enc("Enter a valid email address."));
+  const origin = await siteOrigin();
+  const s = await createClient();
+  // Always show the same message, whether or not the account exists.
+  await s.auth.resetPasswordForEmail(email, {
+    redirectTo: `${origin}/auth/callback?next=/auth/reset`,
+  });
+  redirect(`/forgot-password?email=${enc(email)}&message=${enc(
+    "If an account exists for that email, a password-reset link is on its way. Open it, set a new password, then log in. Check spam/promotions too."
+  )}`);
+}
+
+export async function resendConfirmation(fd: FormData) {
+  const email = emailOf(fd);
+  const back = clean(fd.get("back"), 20) === "login" ? "/login" : "/signup";
+  if (!validEmail(email)) redirect(`${back}?error=${enc("Enter your email first, then resend the confirmation link.")}`);
+  const origin = await siteOrigin();
+  const s = await createClient();
+  const { error } = await s.auth.resend({
+    type: "signup",
+    email,
+    options: { emailRedirectTo: `${origin}/auth/callback?next=/dashboard` },
+  });
+  if (error && !/already confirmed/i.test(error.message))
+    redirect(`${back}?email=${enc(email)}&error=${enc(authErrorGuidance(error.message))}`);
+  redirect(`${back}?email=${enc(email)}&message=${enc(
+    error
+      ? "That email is already confirmed — just log in below."
+      : `Confirmation link resent to ${email}. Open it to activate your account, then log in.`
+  )}`);
+}
+
+export async function updatePassword(fd: FormData) {
+  const password = String(fd.get("password") || "");
+  const confirm = String(fd.get("confirm_password") || "");
+  if (password.length < 8)
+    redirect("/auth/reset?error=" + enc("Password must be at least 8 characters."));
+  if (password !== confirm)
+    redirect("/auth/reset?error=" + enc("Passwords do not match. Try again."));
+  const s = await createClient();
+  const { data: { user } } = await s.auth.getUser();
+  if (!user)
+    redirect("/forgot-password?error=" + enc("That reset link has expired or was already used. Request a fresh one."));
+  const { error } = await s.auth.updateUser({ password });
+  if (error) redirect("/auth/reset?error=" + enc(authErrorGuidance(error.message)));
+  await s.auth.signOut();
+  revalidatePath("/", "layout");
+  redirect("/login?message=" + enc("Password updated. Log in with your new password."));
+}
+
+export async function signInWithOAuth(fd: FormData) {
+  const provider = clean(fd.get("provider"), 20);
+  if (provider !== "google" && provider !== "facebook")
+    redirect("/login?error=" + enc("Unsupported login provider."));
+  const origin = await siteOrigin();
+  const s = await createClient();
+  const { data, error } = await s.auth.signInWithOAuth({
+    provider,
+    options: {
+      redirectTo: `${origin}/auth/callback?next=/dashboard`,
+      ...(provider === "google"
+        ? { queryParams: { access_type: "offline", prompt: "select_account" } }
+        : {}),
+    },
+  });
+  if (error || !data?.url)
+    redirect("/login?error=" + enc(authErrorGuidance(error?.message || "provider not enabled")));
+  redirect(data.url);
+}
+
+function normalizePhone(raw: string) {
+  let p = raw.replace(/[\s()-]/g, "");
+  if (/^\d{10}$/.test(p)) p = "+91" + p;            // Indian mobile without code
+  else if (/^91\d{10}$/.test(p)) p = "+" + p;
+  else if (/^0\d{10}$/.test(p)) p = "+91" + p.slice(1);
+  return p;
+}
+
+export async function sendPhoneOtp(fd: FormData) {
+  if (fd.get("agree_terms") !== "on")
+    redirect("/login?error=" + enc("Please confirm you are 18+ and agree to the Terms and Privacy Policy."));
+  if (!(await passesTurnstile(fd)))
+    redirect("/login?error=" + enc("Bot check failed. Please try again."));
+  const phone = normalizePhone(clean(fd.get("phone"), 20));
+  if (!/^\+[1-9]\d{7,14}$/.test(phone))
+    redirect("/login?error=" + enc("Enter a valid mobile number, e.g. 98765 43210 or +91 98765 43210."));
+  const s = await createClient();
+  const { error } = await s.auth.signInWithOtp({
+    phone,
+    options: { shouldCreateUser: true, channel: "sms" },
+  });
+  if (error)
+    redirect(`/login?phone=${enc(phone)}&error=${enc(authErrorGuidance(error.message))}`);
+  redirect(`/login?otp=1&phone=${enc(phone)}&message=${enc(`OTP sent by SMS to ${phone}. Enter the 6-digit code below.`)}`);
+}
+
+export async function verifyPhoneOtp(fd: FormData) {
+  const phone = normalizePhone(clean(fd.get("phone"), 20));
+  const token = clean(fd.get("token"), 10).replace(/\D/g, "");
+  if (!token) redirect(`/login?otp=1&phone=${enc(phone)}&error=${enc("Enter the OTP code from the SMS.")}`);
+  const s = await createClient();
+  const { error } = await s.auth.verifyOtp({ phone, token, type: "sms" });
+  if (error)
+    redirect(`/login?otp=1&phone=${enc(phone)}&error=${enc("That OTP is incorrect or expired. Request a new code and try again.")}`);
   revalidatePath("/", "layout");
   redirect("/dashboard");
 }
