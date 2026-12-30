@@ -1,9 +1,11 @@
 import Link from "next/link";
-import { signUp } from "../actions";
+import { signUp, resendConfirmation } from "../actions";
+import SocialAuthButtons from "@/components/SocialAuthButtons";
+import PhoneOtpForm from "@/components/PhoneOtpForm";
 import TurnstileWidget from "@/components/TurnstileWidget";
 import SubmitButton from "@/components/SubmitButton";
 
-export default async function SignupPage({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
+export default async function SignupPage({ searchParams }: { searchParams: Promise<{ error?: string; message?: string; email?: string; exists?: string; confirm?: string }> }) {
   const params = await searchParams;
   return (
     <div className="mx-auto max-w-md">
@@ -15,6 +17,22 @@ export default async function SignupPage({ searchParams }: { searchParams: Promi
         </div>
         <div className="p-6">
           {params.error && <p className="alert-err">{params.error}</p>}
+          {params.message && <p className="alert-ok">{params.message}</p>}
+          {params.exists && (
+            <div className="mt-4 grid grid-cols-2 gap-3">
+              <Link href={`/login${params.email ? `?email=${encodeURIComponent(params.email)}` : ""}`} className="btn !min-h-[52px]">Log in →</Link>
+              <Link href={`/forgot-password${params.email ? `?email=${encodeURIComponent(params.email)}` : ""}`} className="btn-ghost !min-h-[52px]">Forgot password?</Link>
+            </div>
+          )}
+          {params.confirm && (
+            <form action={resendConfirmation} className="mt-4">
+              <input type="hidden" name="back" value="signup" />
+              <input type="hidden" name="email" value={params.email || ""} />
+              <SubmitButton className="btn-accent w-full !min-h-[52px]" pendingText="Resending…">
+                ✉️ Resend confirmation email
+              </SubmitButton>
+            </form>
+          )}
           <form action={signUp} className="mt-5 space-y-4">
             <div>
               <label className="label" htmlFor="full_name">Full name</label>
@@ -22,7 +40,7 @@ export default async function SignupPage({ searchParams }: { searchParams: Promi
             </div>
             <div>
               <label className="label" htmlFor="email">Email</label>
-              <input id="email" name="email" type="email" required className="input" autoComplete="email" placeholder="you@cafe.in" />
+              <input id="email" name="email" type="email" required className="input" autoComplete="email" placeholder="you@cafe.in" defaultValue={params.email || ""} />
             </div>
             <div>
               <label className="label" htmlFor="password">Password</label>
@@ -35,6 +53,8 @@ export default async function SignupPage({ searchParams }: { searchParams: Promi
             <TurnstileWidget />
             <SubmitButton className="btn-green w-full !min-h-[56px] !text-base" pendingText="Creating account…">Sign up free →</SubmitButton>
           </form>
+          <SocialAuthButtons />
+          <PhoneOtpForm />
           <p className="mt-5 text-center text-sm font-semibold text-slate-500">
             Already registered? <Link href="/login" className="font-black text-brand-600 hover:underline">Log in</Link>
           </p>
