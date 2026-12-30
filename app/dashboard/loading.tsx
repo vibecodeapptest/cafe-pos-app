@@ -11,12 +11,12 @@ export default function DashboardLoading() {
         </div>
         <div className="mt-5 space-y-3" aria-hidden="true">
           <div className="h-7 w-2/3 rounded-lg bg-brand-100" />
-          <div className="h-4 w-full rounded bg-orange-50" />
-          <div className="h-4 w-4/5 rounded bg-orange-50" />
+          <div className="h-4 w-full rounded bg-brand-50" />
+          <div className="h-4 w-4/5 rounded bg-brand-50" />
         </div>
         <div className="mt-5 grid grid-cols-3 gap-3" aria-hidden="true">
           {[0, 1, 2].map((item) => (
-            <div key={item} className="rounded skeleton-xl bg-orange-50 p-4">
+            <div key={item} className="rounded skeleton-xl bg-brand-50 p-4">
               <div className="mx-auto h-7 w-10 rounded bg-brand-100" />
               <div className="mx-auto mt-2 h-3 w-14 rounded bg-brand-100" />
             </div>
@@ -27,19 +27,19 @@ export default function DashboardLoading() {
       <section className="card" aria-hidden="true">
         <div className="h-5 w-28 rounded skeleton bg-brand-100" />
         <div className="mt-3 flex gap-2">
-          <div className="h-10 flex-1 rounded skeleton-lg bg-orange-50" />
+          <div className="h-10 flex-1 rounded skeleton-lg bg-brand-50" />
           <div className="h-10 w-16 rounded skeleton-lg bg-brand-100" />
         </div>
         <div className="mt-4 space-y-3">
-          <div className="h-4 w-3/4 rounded skeleton bg-orange-50" />
-          <div className="h-4 w-1/2 rounded skeleton bg-orange-50" />
+          <div className="h-4 w-3/4 rounded skeleton bg-brand-50" />
+          <div className="h-4 w-1/2 rounded skeleton bg-brand-50" />
         </div>
       </section>
 
       <section className="card" aria-hidden="true">
         <div className="h-5 w-20 rounded skeleton bg-brand-100" />
         <div className="mt-3 flex gap-2">
-          <div className="h-10 flex-1 rounded skeleton-lg bg-orange-50" />
+          <div className="h-10 flex-1 rounded skeleton-lg bg-brand-50" />
           <div className="h-10 w-16 rounded skeleton-lg bg-brand-100" />
         </div>
       </section>

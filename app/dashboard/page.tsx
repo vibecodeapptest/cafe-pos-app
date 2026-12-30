@@ -44,7 +44,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
       {p.message && <p className="alert-ok">✓ {p.message}</p>}
       {p.error && <p className="alert-err">{p.error}</p>}
 
-      <section className="relative overflow-hidden rounded-[2rem] bg-gradient-to-br from-brand-500 via-[#F43F3F] to-tomato-600 p-6 text-white shadow-pop sm:p-8">
+      <section className="relative overflow-hidden rounded-[2rem] bg-gradient-to-br from-brand-700 via-brand-600 to-brand-500 p-6 text-white shadow-pop sm:p-8">
         <div className="pointer-events-none absolute -right-14 -top-14 h-48 w-48 rounded-full bg-white/10" aria-hidden="true" />
         <p className="relative text-xs font-black uppercase tracking-widest text-white/80">{cafe ? "Your café" : "Get started"}</p>
         <h1 className="relative mt-1 text-3xl font-black tracking-tight sm:text-4xl">{cafe ? cafe.name : "Set up your café"} ☕</h1>
@@ -63,7 +63,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
             {cafes.map((c: any) => (
               <form key={c.id} action={selectCafe}>
                 <input type="hidden" name="cafe_id" value={c.id} />
-                <SubmitButton className={cafe?.id === c.id ? "chip !border-white !bg-white !text-tomato-600" : "chip !border-white/40 !bg-white/15 !text-white"} pendingText="Switching…">{c.name}</SubmitButton>
+                <SubmitButton className={cafe?.id === c.id ? "chip !border-white !bg-white !text-brand-700" : "chip !border-white/40 !bg-white/15 !text-white"} pendingText="Switching…">{c.name}</SubmitButton>
               </form>
             ))}
             <form action={selectCafe}>
@@ -106,13 +106,13 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
               <span className="pill bg-leaf-50 text-leaf-700">{paid.length} paid</span>
             </div>
             <div className="mt-4 grid gap-3 sm:grid-cols-3">
-              <div className="rounded-3xl bg-cream p-4 ring-1 ring-orange-100"><div className="text-xl font-black">{money(today.length ? revenue / Math.max(1, paid.length) : 0, cafe.currency)}</div><div className="text-xs font-extrabold uppercase tracking-wide text-slate-400">Average bill</div></div>
-              <div className="rounded-3xl bg-cream p-4 ring-1 ring-orange-100"><div className="text-xl font-black">{repeatTable}</div><div className="text-xs font-extrabold uppercase tracking-wide text-slate-400">Repeat table</div></div>
-              <div className="rounded-3xl bg-cream p-4 ring-1 ring-orange-100"><div className="truncate text-xl font-black">{items.filter((i: any) => !counts[i.name]).slice(0, 3).map((i: any) => i.name).join(", ") || "none"}</div><div className="text-xs font-extrabold uppercase tracking-wide text-slate-400">Slow movers</div></div>
+              <div className="rounded-3xl bg-cream p-4 ring-1 ring-brand-100"><div className="text-xl font-black">{money(today.length ? revenue / Math.max(1, paid.length) : 0, cafe.currency)}</div><div className="text-xs font-extrabold uppercase tracking-wide text-slate-400">Average bill</div></div>
+              <div className="rounded-3xl bg-cream p-4 ring-1 ring-brand-100"><div className="text-xl font-black">{repeatTable}</div><div className="text-xs font-extrabold uppercase tracking-wide text-slate-400">Repeat table</div></div>
+              <div className="rounded-3xl bg-cream p-4 ring-1 ring-brand-100"><div className="truncate text-xl font-black">{items.filter((i: any) => !counts[i.name]).slice(0, 3).map((i: any) => i.name).join(", ") || "none"}</div><div className="text-xs font-extrabold uppercase tracking-wide text-slate-400">Slow movers</div></div>
             </div>
             <h3 className="mt-6 font-black">Best items today</h3>
             {best.length ? (
-              <ul className="mt-2 divide-y divide-orange-50">
+              <ul className="mt-2 divide-y divide-brand-50">
                 {best.map(([n, c], idx) => (
                   <li key={n} className="flex items-center justify-between py-2.5 text-sm">
                     <span className="font-semibold"><span className="mr-2 inline-flex h-6 w-6 items-center justify-center rounded-full bg-brand-50 text-xs font-black text-brand-600">{idx + 1}</span>{n}</span>
@@ -133,9 +133,9 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
 
           <section className="card text-center">
             <h2 className="text-lg font-black">Your QR menu</h2>
-            <p className="mx-auto mt-1 max-w-md break-all rounded-full bg-cream px-4 py-2 text-sm font-bold text-slate-600 ring-1 ring-orange-100">{menuUrl}</p>
+            <p className="mx-auto mt-1 max-w-md break-all rounded-full bg-cream px-4 py-2 text-sm font-bold text-slate-600 ring-1 ring-brand-100">{menuUrl}</p>
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img alt="QR code for menu" className="mx-auto mt-5 h-52 w-52 rounded-3xl ring-1 ring-orange-100" src={`https://api.qrserver.com/v1/create-qr-code/?size=240x240&data=${encodeURIComponent(menuUrl)}`} />
+            <img alt="QR code for menu" className="mx-auto mt-5 h-52 w-52 rounded-3xl ring-1 ring-brand-100" src={`https://api.qrserver.com/v1/create-qr-code/?size=240x240&data=${encodeURIComponent(menuUrl)}`} />
             <p className="mt-3 text-sm font-semibold text-slate-500">Print this QR for tables and counter. Customers order without downloading an app.</p>
             <div className="mt-5 flex flex-wrap justify-center gap-3">
               <Link className="btn-ghost" href={`/menu/${cafe.slug}`}>Open public menu</Link>
