@@ -11,15 +11,15 @@ export default function Loading() {
         </div>
         <div className="mt-5 space-y-3" aria-hidden="true">
           <div className="h-7 w-2/3 rounded-lg bg-brand-100" />
-          <div className="h-4 w-full rounded bg-orange-50" />
-          <div className="h-4 w-4/5 rounded bg-orange-50" />
+          <div className="h-4 w-full rounded bg-brand-50" />
+          <div className="h-4 w-4/5 rounded bg-brand-50" />
         </div>
       </section>
       <section className="card" aria-hidden="true">
         <div className="space-y-3">
           <div className="h-5 w-40 rounded skeleton bg-brand-100" />
-          <div className="h-4 w-full rounded skeleton bg-orange-50" />
-          <div className="h-4 w-3/4 rounded skeleton bg-orange-50" />
+          <div className="h-4 w-full rounded skeleton bg-brand-50" />
+          <div className="h-4 w-3/4 rounded skeleton bg-brand-50" />
         </div>
       </section>
     </div>
