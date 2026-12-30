@@ -1,0 +1,41 @@
+import Link from "next/link";
+import { signUp } from "../actions";
+import TurnstileWidget from "@/components/TurnstileWidget";
+import SubmitButton from "@/components/SubmitButton";
+
+export default async function SignupPage({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
+  const params = await searchParams;
+  return (
+    <div className="mx-auto max-w-md">
+      <section className="overflow-hidden rounded-[2rem] bg-white shadow-card ring-1 ring-brand-100">
+        <div className="bg-gradient-to-br from-brand-700 to-brand-500 px-6 py-8 text-white">
+          <span className="pill bg-white/20 text-white">Free · 10-minute launch</span>
+          <h1 className="mt-3 text-3xl font-black tracking-tight">Create your account</h1>
+          <p className="mt-1 text-sm font-medium text-white/85">Free test account. Use a throwaway password for testing.</p>
+        </div>
+        <div className="p-6">
+          {params.error && <p className="alert-err">{params.error}</p>}
+          <form action={signUp} className="mt-5 space-y-4">
+            <div>
+              <label className="label" htmlFor="full_name">Full name</label>
+              <input id="full_name" name="full_name" type="text" className="input" autoComplete="name" placeholder="Your name" />
+            </div>
+            <div>
+              <label className="label" htmlFor="email">Email</label>
+              <input id="email" name="email" type="email" required className="input" autoComplete="email" placeholder="you@cafe.in" />
+            </div>
+            <div>
+              <label className="label" htmlFor="password">Password</label>
+              <input id="password" name="password" type="password" required minLength={8} className="input" autoComplete="new-password" placeholder="At least 8 characters" />
+            </div>
+            <TurnstileWidget />
+            <SubmitButton className="btn-green w-full !min-h-[56px] !text-base" pendingText="Creating account…">Sign up free →</SubmitButton>
+          </form>
+          <p className="mt-5 text-center text-sm font-semibold text-slate-500">
+            Already registered? <Link href="/login" className="font-black text-brand-600 hover:underline">Log in</Link>
+          </p>
+        </div>
+      </section>
+    </div>
+  );
+}
