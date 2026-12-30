@@ -38,3 +38,8 @@ Launch in 10 minutes, no hardware, no training. Paste-your-menu importer, QR+Wha
 - Direct Swiggy/Zomato order API integration requires partner approval, typically volume/chain criteria, commercial agreement and technical certification — not self-serve for a new single café.
 - Practical v2 path: middleware aggregators (e.g. UrbanPiper, DotPe, Restroworks-style channel managers) that already hold Swiggy/Zomato integrations, or official partner onboarding once outlet volume justifies it. Schema already stores source per order, so API orders can drop into the same orders/profit-by-source view without migration.
 - Migration for existing DBs: run the Aggregator Hub alter statements at the end of `supabase/schema.sql`.
+
+## Legal launch checklist (India)
+- `app/privacy` + `app/terms` are comprehensive launch templates (DPDP Act 2023, data rights, cookies, security, GST/FSSAI/service-charge responsibilities, Swiggy/Zomato trademark/no-affiliation disclaimer, UPI recorded-only, subscription/refund/cancellation, liability, Indian governing law, grievance officer, 18+ age, acceptable use, IP) — **not legal advice**.
+- Before charging or collecting real data at scale: replace every [PLACEHOLDER] (legal entity, address, support/grievance contacts, refund policy, liability cap, jurisdiction, retention periods, data regions), confirm sub-processors, and get Indian counsel review.
+- Existing DBs: re-run the legal/security hardening migration at the end of `supabase/schema.sql` (drops public order-read policy, revokes anon select on orders, qty cap).
