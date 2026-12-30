@@ -11,9 +11,9 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   if (!user) redirect("/login");
   let today: any[] = [], items: any[] = [];
   if (cafe) {
-    const start = new Date(); start.setHours(0, 0, 0, 0);
+    const start = new Date(Date.now() + 5.5 * 3600000); start.setUTCHours(0, 0, 0, 0); const istStart = new Date(start.getTime() - 5.5 * 3600000);
     const [{ data: o }, { data: i }] = await Promise.all([
-      s.from("orders").select("*,order_items(*)").eq("cafe_id", cafe.id).gte("created_at", start.toISOString()),
+      s.from("orders").select("*,order_items(*)").eq("cafe_id", cafe.id).gte("created_at", istStart.toISOString()),
       s.from("menu_items").select("*").eq("cafe_id", cafe.id),
     ]);
     today = o || []; items = i || [];
@@ -23,7 +23,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   const counts: Record<string, number> = {};
   today.forEach((o: any) => (o.order_items || []).forEach((i: any) => (counts[i.name] = (counts[i.name] || 0) + i.qty)));
   const best = Object.entries(counts).sort((a, b) => b[1] - a[1]).slice(0, 5);
-  const origin = process.env.NEXT_PUBLIC_SITE_URL || "https://cafe-pos-app.vercel.app";
+  const origin = (process.env.NEXT_PUBLIC_SITE_URL || "https://cafe-pos-app-one.vercel.app").replace(/\/$/, "");
   const menuUrl = cafe ? `${origin}/menu/${cafe.slug}` : "";
   const repeatTable = (() => {
     const tc: Record<string, number> = {};
@@ -80,7 +80,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
           <input type="hidden" name="cafe_id" value={cafe?.id || ""} />
           <input name="name" required defaultValue={cafe?.name || ""} placeholder="Cafe name e.g. Sea Breeze Cafe Goa" className="input" aria-label="Cafe name" />
           <input name="slug" defaultValue={cafe?.slug || ""} placeholder="Menu link name e.g. sea-breeze-goa" className="input" aria-label="Menu link name" />
-          <input name="currency" defaultValue={cafe?.currency || "INR"} className="input" aria-label="Currency" />
+          <input name="currency" value="INR (₹) — India only" readOnly className="input opacity-70" aria-label="Currency" />
           <input name="tax_percent" type="number" step="0.01" defaultValue={cafe?.tax_percent ?? 5} placeholder="Tax % e.g. 5" className="input" aria-label="Tax percent" />
           <input name="upi_id" defaultValue={cafe?.upi_id || ""} placeholder="UPI ID (optional) e.g. cafe@okhdfc" className="input" aria-label="UPI ID" />
           <input name="swiggy_url" type="url" defaultValue={cafe?.swiggy_url || ""} placeholder="Swiggy restaurant link (optional)" className="input" aria-label="Swiggy link" />
@@ -106,9 +106,9 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
               <span className="pill bg-leaf-50 text-leaf-700">{paid.length} paid</span>
             </div>
             <div className="mt-4 grid gap-3 sm:grid-cols-3">
-              <div className="rounded-3xl bg-cream p-4 ring-1 ring-brand-100"><div className="text-xl font-black">{money(today.length ? revenue / Math.max(1, paid.length) : 0, cafe.currency)}</div><div className="text-xs font-extrabold uppercase tracking-wide text-slate-400">Average bill</div></div>
+              <div className="rounded-3xl bg-cream p-4 ring-1 ring-brand-100"><div className="text-xl font-black">{money(paid.length ? revenue / paid.length : 0, cafe.currency)}</div><div className="text-xs font-extrabold uppercase tracking-wide text-slate-400">Average bill</div></div>
               <div className="rounded-3xl bg-cream p-4 ring-1 ring-brand-100"><div className="text-xl font-black">{repeatTable}</div><div className="text-xs font-extrabold uppercase tracking-wide text-slate-400">Repeat table</div></div>
-              <div className="rounded-3xl bg-cream p-4 ring-1 ring-brand-100"><div className="truncate text-xl font-black">{items.filter((i: any) => !counts[i.name]).slice(0, 3).map((i: any) => i.name).join(", ") || "none"}</div><div className="text-xs font-extrabold uppercase tracking-wide text-slate-400">Slow movers</div></div>
+              <div className="rounded-3xl bg-cream p-4 ring-1 ring-brand-100"><div className="truncate text-xl font-black">{items.filter((i: any) => i.available && !counts[i.name]).slice(0, 3).map((i: any) => i.name).join(", ") || "none"}</div><div className="text-xs font-extrabold uppercase tracking-wide text-slate-400">Slow movers</div></div>
             </div>
             <h3 className="mt-6 font-black">Best items today</h3>
             {best.length ? (
