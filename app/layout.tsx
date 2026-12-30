@@ -16,7 +16,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   return (
-    <html lang="en">
+    <html lang="en-IN">
       <body>
         <header className="sticky top-0 z-40 border-b border-brand-100 bg-white/90 shadow-soft backdrop-blur">
           <nav className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3">
@@ -52,7 +52,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <main className="mx-auto max-w-6xl px-4 pb-28 pt-6 sm:pt-8 md:pb-16">{children}</main>
         <footer className="border-t border-brand-100 bg-white pb-24 md:pb-0">
           <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-5 text-sm font-semibold text-slate-500">
-            <span>☕ Café POS — launch in 10 minutes. No hardware. No training.</span>
+            <span>☕ Café POS India — launch in 10 minutes. No hardware. No training. Third-party names are trademarks of their owners; no affiliation implied.</span>
             <span className="flex gap-5">
               <Link href="/privacy" className="inline-flex min-h-[48px] items-center hover:text-brand-600">Privacy Policy</Link>
               <Link href="/terms" className="inline-flex min-h-[48px] items-center hover:text-brand-600">Terms of Service</Link>

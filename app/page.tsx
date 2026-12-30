@@ -50,7 +50,7 @@ export default function Home() {
         <p className="mt-3 leading-relaxed text-slate-600">
           Typical legacy POS pricing can stack up: base plans around ₹12,000/year, QR/captain/KDS features in higher
           plans around ₹20,000, WhatsApp/loyalty as separate add-ons, plus hardware, printers, setup and training days.
-          Global systems often add monthly per-screen fees, contracts or payment-processing percentages. Café POS v1 is
+          Many systems add monthly per-screen fees, contracts or payment-processing percentages. Café POS v1 is
           transparent: free start, no hardware, no contract, QR + WhatsApp included, multi-outlet ready when you grow.
         </p>
         <p className="mt-3 text-xs font-semibold text-slate-400">Comparison is indicative of typical market pricing, not a claim about every plan. Check competitor pricing for your outlet.</p>
@@ -73,7 +73,7 @@ export default function Home() {
             </div>
           ))}
         </div>
-        <p className="mt-4 text-xs font-semibold text-slate-400">Global pricing later: $9 / $19 / $39 per month. No payment collected in v1 — plans shown for launch pricing transparency.</p>
+        <p className="mt-4 text-xs font-semibold text-slate-400">India only in v1. Prices in INR, exclusive of GST unless stated otherwise. No payment collected in v1 — plans shown for launch pricing transparency. Swiggy/Zomato/Petpooja are trademarks of their owners; Café POS is not affiliated with them.</p>
       </section>
     </div>
   );
