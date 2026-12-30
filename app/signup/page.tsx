@@ -11,7 +11,7 @@ export default async function SignupPage({ searchParams }: { searchParams: Promi
         <div className="bg-gradient-to-br from-brand-700 to-brand-500 px-6 py-8 text-white">
           <span className="pill bg-white/20 text-white">Free · 10-minute launch</span>
           <h1 className="mt-3 text-3xl font-black tracking-tight">Create your account</h1>
-          <p className="mt-1 text-sm font-medium text-white/85">Free test account. Use a throwaway password for testing.</p>
+          <p className="mt-1 text-sm font-medium text-white/85">For cafés and restaurants in India. Use a strong, unique password.</p>
         </div>
         <div className="p-6">
           {params.error && <p className="alert-err">{params.error}</p>}
@@ -28,6 +28,10 @@ export default async function SignupPage({ searchParams }: { searchParams: Promi
               <label className="label" htmlFor="password">Password</label>
               <input id="password" name="password" type="password" required minLength={8} className="input" autoComplete="new-password" placeholder="At least 8 characters" />
             </div>
+            <label className="flex items-start gap-3 text-sm font-semibold text-slate-600">
+              <input name="agree_terms" type="checkbox" required className="mt-1 h-5 w-5 shrink-0 accent-brand-600" />
+              <span>I am 18 or above and agree to the <Link href="/terms" className="font-black text-brand-600 hover:underline">Terms of Service</Link> and <Link href="/privacy" className="font-black text-brand-600 hover:underline">Privacy Policy</Link>.</span>
+            </label>
             <TurnstileWidget />
             <SubmitButton className="btn-green w-full !min-h-[56px] !text-base" pendingText="Creating account…">Sign up free →</SubmitButton>
           </form>
