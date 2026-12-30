@@ -2,7 +2,7 @@ import { redirect } from "next/navigation";
 import { getOwnerCafe } from "@/lib/owner";
 import { updateOrder } from "../../actions";
 import SubmitButton from "@/components/SubmitButton";
-import { money } from "@/lib/cafe";
+import { money, orderToken } from "@/lib/cafe";
 
 const SOURCE: Record<string, [string, string]> = {
   qr: ["QR", "bg-brand-50 text-brand-700"],
@@ -59,6 +59,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
                       </span>
                       <span className="min-w-0 flex-1">
                         <span className="flex flex-wrap items-center gap-1.5">
+                          <span className="pill bg-brand-600 font-black tracking-wider text-white">{orderToken(o.id)}</span>
                           <span className={`pill ${srcCls}`}>{srcLabel}</span>
                           <span className={`pill ${o.payment_status === "paid" ? "bg-leaf-50 text-leaf-700" : "bg-accent-100 text-accent-700"}`}>
                             {o.payment_status}{o.payment_method ? ` · ${o.payment_method}` : ""}
@@ -82,7 +83,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
                       ))}
                     </ul>
                     <div className="mt-4 flex flex-wrap gap-2 border-t-2 border-dashed border-brand-100 pt-4">
-                      {["preparing", "done"].map((st) => (
+                      {o.status !== "done" && o.status !== "cancelled" && ["preparing", "done"].map((st) => (
                         <form key={st} action={updateOrder}>
                           <input type="hidden" name="id" value={o.id} />
                           <input type="hidden" name="status" value={st} />
@@ -91,7 +92,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
                           </SubmitButton>
                         </form>
                       ))}
-                      {o.payment_status !== "paid" && ["cash", "upi", "card"].map((m) => (
+                      {o.payment_status !== "paid" && o.status !== "cancelled" && ["cash", "upi", "card"].map((m) => (
                         <form key={m} action={updateOrder}>
                           <input type="hidden" name="id" value={o.id} />
                           <input type="hidden" name="payment_method" value={m} />
