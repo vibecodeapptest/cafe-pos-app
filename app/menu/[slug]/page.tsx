@@ -1,7 +1,6 @@
 import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { placePublicOrder } from "../../actions";
-import SubmitButton from "@/components/SubmitButton";
 import QtyStepper from "@/components/QtyStepper";
 import CartBar from "@/components/CartBar";
 import VegDot from "@/components/VegDot";
@@ -136,18 +135,13 @@ export default async function PublicMenu({ params, searchParams }: { params: Pro
         ))}
         {!items?.length && <p className="card text-center text-sm font-semibold text-slate-500">Menu coming soon — please order at the counter.</p>}
 
-        <section id="checkout" className="card scroll-mt-32">
-          <h2 className="font-black">Almost done</h2>
-          <div className="mt-4 grid gap-3 sm:grid-cols-2">
-            <input name="table_no" placeholder="Table number" defaultValue={p.table || ""} className="input" aria-label="Table number" />
-            <input name="customer_name" placeholder="Your name" className="input" aria-label="Your name" />
-          </div>
-          <SubmitButton className="btn-green mt-4 w-full !min-h-[60px] !text-lg" pendingText="Placing order…">
-            Place order →
-          </SubmitButton>
-          <p className="mt-3 text-center text-xs font-semibold text-slate-400">Pay at counter{cafe.upi_id ? " or by UPI" : ""} · Prices exclude tax; tax {cafe.tax_percent}% extra · Allergies? Ask staff before ordering · Food, pricing and fulfilment are the café’s responsibility</p>
-        </section>
-        <CartBar currency={cafe.currency} taxPercent={Number(cafe.tax_percent) || 0} />
+        {!!items?.length && (
+          <p className="card text-center text-sm font-semibold text-slate-500">
+            Tap ADD, then <span className="font-black text-brand-700">View cart</span> to review items, table &amp; total before placing your order.
+            <span className="mt-1 block text-xs text-slate-400">Prices exclude tax; tax {cafe.tax_percent}% extra · Food, pricing and fulfilment are the café’s responsibility</span>
+          </p>
+        )}
+        <CartBar mode="sheet" currency={cafe.currency} taxPercent={Number(cafe.tax_percent) || 0} defaultTable={p.table || ""} upiId={cafe.upi_id || ""} />
       </form>
       <p className="text-center text-xs font-semibold text-slate-400">
         Ordering via Café POS · <Link href="/privacy" className="underline">Privacy</Link> · <Link href="/terms" className="underline">Terms</Link>
