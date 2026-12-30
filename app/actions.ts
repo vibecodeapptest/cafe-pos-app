@@ -6,6 +6,7 @@ import { randomUUID } from "crypto";
 import { createClient } from "@/lib/supabase/server";
 import { verifyTurnstileToken } from "@/lib/turnstile";
 import { slugify } from "@/lib/cafe";
+import { parseMenuText } from "@/lib/menuImport";
 
 const enc = encodeURIComponent;
 const clean = (v: FormDataEntryValue | null, max = 200) =>
@@ -312,19 +313,39 @@ export async function addMenuItem(fd: FormData) {
   redirect("/dashboard/menu?message=" + enc("Item added."));
 }
 
+export async function updateMenuItem(fd: FormData) {
+  const { s, cafe } = await ownerCafe();
+  if (!cafe) redirect("/dashboard?error=" + enc("Set up cafe first"));
+  const name = clean(fd.get("name"), 120);
+  const price = Number(fd.get("price"));
+  if (!name || !Number.isFinite(price) || price < 0 || price > 1000000)
+    redirect("/dashboard/menu?error=" + enc("Enter an item name and a valid price."));
+  const { error } = await s.from("menu_items").update({
+    name, price,
+    category: clean(fd.get("category"), 60) || "General",
+    is_veg: fd.get("is_veg") === "on",
+  }).eq("id", clean(fd.get("id"), 64)).eq("cafe_id", cafe.id);
+  if (error) redirect("/dashboard/menu?error=" + enc(error.message));
+  revalidatePath("/dashboard/menu");
+  redirect("/dashboard/menu?message=" + enc("Item updated."));
+}
+
 export async function toggleItem(fd: FormData) {
-  const { s } = await ownerCafe();
+  const { s, cafe } = await ownerCafe();
+  if (!cafe) redirect("/dashboard?error=" + enc("Set up cafe first"));
   const { error } = await s.from("menu_items")
     .update({ available: fd.get("available") !== "true" })
-    .eq("id", clean(fd.get("id"), 64));
+    .eq("id", clean(fd.get("id"), 64)).eq("cafe_id", cafe.id);
   if (error) redirect("/dashboard/menu?error=" + enc(error.message));
   revalidatePath("/dashboard/menu");
   redirect("/dashboard/menu");
 }
 
 export async function deleteItem(fd: FormData) {
-  const { s } = await ownerCafe();
-  const { error } = await s.from("menu_items").delete().eq("id", clean(fd.get("id"), 64));
+  const { s, cafe } = await ownerCafe();
+  if (!cafe) redirect("/dashboard?error=" + enc("Set up cafe first"));
+  const { error } = await s.from("menu_items").delete()
+    .eq("id", clean(fd.get("id"), 64)).eq("cafe_id", cafe.id);
   if (error) redirect("/dashboard/menu?error=" + enc(error.message));
   revalidatePath("/dashboard/menu");
   redirect("/dashboard/menu?message=" + enc("Item deleted."));
@@ -453,22 +474,35 @@ export async function importMenu(fd: FormData) {
   const { s, cafe } = await ownerCafe();
   if (!cafe) redirect("/dashboard?error=" + enc("Set up cafe first"));
   const text = String(fd.get("menu_text") || "").slice(0, 20000);
-  const rows = text.split(/\n+/).slice(0, 500).map((line) => {
-    const m = line.trim().match(/^(.+?)[\s\-–—:₹]*(\d+(?:\.\d+)?)\s*$/);
-    if (!m) return null;
-    const price = Number(m[2]);
-    const name = m[1].replace(/[-–—:]+$/, "").trim().slice(0, 120);
-    if (!name || !Number.isFinite(price) || price < 0 || price > 1000000) return null;
-    return {
-      cafe_id: cafe.id, name, price,
-      category: clean(fd.get("category"), 60) || "General",
-      is_veg: true, available: true,
-    };
-  }).filter((x): x is NonNullable<typeof x> => Boolean(x));
+  // Auto-detects veg/non-veg (chicken/fish/egg/prawn/mutton…) and category
+  // (headings like "Drinks", inline "| Mains", or keyword guessing).
+  const { items, skipped } = parseMenuText(text, clean(fd.get("category"), 60));
+  if (!items.length)
+    redirect("/dashboard/menu?error=" + enc("No lines recognised. Use: Masala Chai - 60 (headings like Drinks on their own line work too)"));
+  // Skip items already on the menu (same name + category) so re-pasting
+  // a full menu doesn't duplicate everything.
+  const { data: existing } = await s.from("menu_items")
+    .select("name,category").eq("cafe_id", cafe.id);
+  const have = new Set((existing || []).map((i: any) =>
+    `${String(i.name).toLowerCase()}|${String(i.category).toLowerCase()}`));
+  const seen = new Set<string>();
+  const rows = items.filter((i) => {
+    const key = `${i.name.toLowerCase()}|${i.category.toLowerCase()}`;
+    if (have.has(key) || seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  }).map((i) => ({ cafe_id: cafe.id, ...i, available: true }));
+  const duplicates = items.length - rows.length;
   if (!rows.length)
-    redirect("/dashboard/menu?error=" + enc("No lines recognised. Use: Masala Chai - 60"));
+    redirect("/dashboard/menu?message=" + enc("Nothing new imported — those items are already on your menu."));
   const { error } = await s.from("menu_items").insert(rows);
   if (error) redirect("/dashboard/menu?error=" + enc(error.message));
   revalidatePath("/dashboard/menu");
-  redirect("/dashboard/menu?message=" + enc(rows.length + " items imported from pasted menu."));
+  const veg = rows.filter((r) => r.is_veg).length;
+  const cats = [...new Set(rows.map((r) => r.category))];
+  redirect("/dashboard/menu?message=" + enc(
+    `${rows.length} items imported (${veg} veg, ${rows.length - veg} non-veg) in ${cats.join(", ")}.` +
+    (duplicates ? ` ${duplicates} already on menu, skipped.` : "") +
+    (skipped ? ` ${skipped} line${skipped > 1 ? "s" : ""} not recognised.` : "")
+  ));
 }
