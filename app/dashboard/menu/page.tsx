@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 import { getOwnerCafe } from "@/lib/owner";
-import { addMenuItem, toggleItem, deleteItem, seedTemplate, importMenu } from "../../actions";
+import { addMenuItem, updateMenuItem, toggleItem, deleteItem, seedTemplate, importMenu } from "../../actions";
 import SubmitButton from "@/components/SubmitButton";
 import VegDot from "@/components/VegDot";
 import CategoryChips from "@/components/CategoryChips";
@@ -29,9 +29,10 @@ export default async function MenuPage({ searchParams }: { searchParams: Promise
         </form>
         <form action={importMenu} className="mt-6 space-y-3">
           <label className="label !text-base" htmlFor="menu_text">📋 Paste your menu — one item per line</label>
-          <textarea id="menu_text" name="menu_text" rows={5} placeholder={"Masala Chai - 60\nCold Coffee - 149\nVeg Sandwich - 149"} className="input" />
+          <textarea id="menu_text" name="menu_text" rows={7} placeholder={"Drinks\nMasala Chai - 60\nCold Coffee - 149\nMains\nChicken Xacuti with Rice - 329\nFish Thali - 349\nVeg Biryani - 229"} className="input" />
+          <p className="text-sm font-semibold text-slate-500">Paste your full menu — category headings (Drinks, Mains…) and veg/non-veg (chicken, fish, egg, prawn, mutton…) are auto-detected. Leave category blank to auto-detect, or type one to use it for all items without a heading.</p>
           <div className="flex flex-col gap-2 sm:flex-row">
-            <input name="category" placeholder="Category for these items" className="input" aria-label="Category for imported items" />
+            <input name="category" placeholder="Category (optional — auto-detect if blank)" className="input" aria-label="Category for imported items" />
             <SubmitButton className="btn shrink-0" pendingText="Importing…">Import menu</SubmitButton>
           </div>
         </form>
@@ -53,7 +54,8 @@ export default async function MenuPage({ searchParams }: { searchParams: Promise
           <h2 className="bg-cream px-5 py-3.5 text-sm font-black uppercase tracking-widest text-slate-500">{cat}</h2>
           <ul className="divide-y divide-brand-50 px-5">
             {(items || []).filter((i: any) => i.category === cat).map((i: any) => (
-              <li key={i.id} className={`flex flex-wrap items-center justify-between gap-3 py-4 ${i.available ? "" : "opacity-50"}`}>
+              <li key={i.id} className={`py-4 ${i.available ? "" : "opacity-50"}`}>
+                <div className="flex flex-wrap items-center justify-between gap-3">
                 <span className="flex items-center gap-3">
                   <VegDot veg={!!i.is_veg} />
                   <span>
@@ -73,6 +75,20 @@ export default async function MenuPage({ searchParams }: { searchParams: Promise
                     <SubmitButton className="btn-ghost !min-h-[48px] !px-4 text-sm !text-tomato-600 hover:!border-tomato-500" pendingText="Deleting…">Delete</SubmitButton>
                   </form>
                 </span>
+                </div>
+                <details className="mt-2">
+                  <summary className="inline-flex min-h-[48px] cursor-pointer items-center rounded-full px-3 text-sm font-extrabold text-brand-700 underline-offset-2 hover:underline">✏️ Edit item</summary>
+                  <form action={updateMenuItem} className="mt-2 grid gap-3 rounded-3xl bg-cream p-4 sm:grid-cols-2">
+                    <input type="hidden" name="id" value={i.id} />
+                    <input name="name" required defaultValue={i.name} placeholder="Item name" className="input" aria-label={`Edit name for ${i.name}`} />
+                    <input name="price" required type="number" step="0.01" min="0" defaultValue={Number(i.price)} placeholder="Price ₹" className="input" aria-label={`Edit price for ${i.name}`} />
+                    <input name="category" defaultValue={i.category} placeholder="Category e.g. Drinks" className="input" aria-label={`Edit category for ${i.name}`} />
+                    <label className="flex cursor-pointer items-center gap-3 rounded-2xl border-2 border-brand-100 bg-white px-4 py-3 text-sm font-extrabold">
+                      <input type="checkbox" name="is_veg" defaultChecked={!!i.is_veg} className="h-5 w-5 accent-[#128C3E]" /> <VegDot veg /> Veg
+                    </label>
+                    <SubmitButton className="btn sm:col-span-2" pendingText="Saving…">Save changes</SubmitButton>
+                  </form>
+                </details>
               </li>
             ))}
           </ul>
