@@ -5,6 +5,6 @@ export async function getOwnerCafe(){
  if(!user)return{s,user:null,cafe:null,cafes:[] as any[]};
  const{data:cafes}=await s.from("cafes").select("*").eq("owner_id",user.id).order("created_at");
  const sel=(await cookies()).get("selected_cafe")?.value;
- const cafe=(cafes||[]).find((c:any)=>c.id===sel)||(cafes||[])[0]||null;
+ const cafe=sel==="new"?null:((cafes||[]).find((c:any)=>c.id===sel)||(cafes||[])[0]||null);
  return{s,user,cafe,cafes:cafes||[]};
 }
