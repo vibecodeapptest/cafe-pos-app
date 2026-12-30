@@ -9,9 +9,39 @@ import CategoryChips from "@/components/CategoryChips";
 import Link from "next/link";
 import { money } from "@/lib/cafe";
 
-export default async function PublicMenu({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams: Promise<{ message?: string; error?: string; table?: string }> }) {
+type Receipt = {
+  token: string; table: string | null; name: string | null;
+  items: { name: string; qty: number; price: number }[];
+  subtotal: number; tax: number; taxPercent: number; total: number; at: string;
+};
+
+function parseReceipt(raw?: string): Receipt | null {
+  if (!raw || raw.length > 4000) return null;
+  try {
+    const r = JSON.parse(Buffer.from(raw, "base64url").toString("utf8"));
+    const num = (v: any) => (Number.isFinite(Number(v)) && Number(v) >= 0 ? Number(v) : null);
+    const items = Array.isArray(r.items) ? r.items.slice(0, 50).map((i: any) => ({
+      name: String(i?.name || "").slice(0, 120),
+      qty: Math.min(99, Math.max(0, parseInt(i?.qty, 10) || 0)),
+      price: num(i?.price) ?? 0,
+    })).filter((i: any) => i.name && i.qty > 0) : [];
+    const subtotal = num(r.subtotal), tax = num(r.tax), total = num(r.total);
+    if (!items.length || subtotal === null || tax === null || total === null) return null;
+    return {
+      token: String(r.token || "").replace(/[^a-z0-9]/gi, "").slice(0, 8).toUpperCase(),
+      table: r.table ? String(r.table).slice(0, 20) : null,
+      name: r.name ? String(r.name).slice(0, 80) : null,
+      items, subtotal, tax, total,
+      taxPercent: num(r.taxPercent) ?? 0,
+      at: Number.isNaN(Date.parse(r.at)) ? new Date().toISOString() : r.at,
+    };
+  } catch { return null; }
+}
+
+export default async function PublicMenu({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams: Promise<{ message?: string; error?: string; table?: string; receipt?: string }> }) {
   const { slug } = await params;
   const p = await searchParams;
+  const receipt = parseReceipt(p.receipt);
   const s = await createClient();
   const { data: cafe } = await s.from("cafes").select("*").eq("slug", slug).maybeSingle();
   if (!cafe) notFound();
@@ -20,8 +50,48 @@ export default async function PublicMenu({ params, searchParams }: { params: Pro
 
   return (
     <div className="mx-auto max-w-3xl space-y-4 pb-24">
-      {p.message && <p className="alert-ok">🎉 {p.message}</p>}
+      {p.message && !receipt && <p className="alert-ok">🎉 {p.message}</p>}
       {p.error && <p className="alert-err">{p.error}</p>}
+
+      {receipt && (
+        <section aria-label="Order receipt" className="card !p-0 overflow-hidden ring-2 ring-leaf-500">
+          <div className="bg-leaf-600 px-5 py-4 text-center text-white">
+            <p className="text-2xl font-black">🎉 Order placed!</p>
+            <p className="mt-1 text-sm font-bold text-white/90">Show this receipt at the counter</p>
+            <p className="mt-3 inline-block rounded-full bg-white px-5 py-2 text-2xl font-black tracking-widest text-brand-700">Token #{receipt.token}</p>
+          </div>
+          <div className="space-y-3 px-5 py-4">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-sm font-bold text-slate-600">
+              <span>{cafe.name}</span>
+              <span className="pill bg-tomato-500 text-white">● New order</span>
+            </div>
+            <dl className="grid grid-cols-2 gap-2 text-sm font-semibold text-slate-600">
+              <div><dt className="text-xs uppercase tracking-wider text-slate-400">Table</dt><dd className="font-black text-ink">{receipt.table || "Counter"}</dd></div>
+              <div><dt className="text-xs uppercase tracking-wider text-slate-400">Name</dt><dd className="font-black text-ink">{receipt.name || "Guest"}</dd></div>
+              <div className="col-span-2"><dt className="text-xs uppercase tracking-wider text-slate-400">Time</dt>
+                <dd className="font-black text-ink">{new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata" }).format(new Date(receipt.at))}</dd></div>
+            </dl>
+            <ul className="space-y-2 border-y-2 border-dashed border-brand-100 py-3 text-sm font-semibold text-slate-600">
+              {receipt.items.map((i, idx) => (
+                <li key={idx} className="flex items-baseline justify-between gap-3">
+                  <span><span className="pill mr-2 bg-cream text-slate-600 ring-1 ring-brand-100">{i.qty} ×</span>{i.name}
+                    <span className="block pl-1 text-xs font-bold text-slate-400">{money(i.price, cafe.currency)} each</span></span>
+                  <span className="font-extrabold tabular-nums text-ink">{money(i.price * i.qty, cafe.currency)}</span>
+                </li>
+              ))}
+            </ul>
+            <dl className="space-y-1.5 text-sm font-bold text-slate-600">
+              <div className="flex justify-between"><dt>Subtotal</dt><dd className="tabular-nums">{money(receipt.subtotal, cafe.currency)}</dd></div>
+              <div className="flex justify-between"><dt>GST ({receipt.taxPercent}%)</dt><dd className="tabular-nums">{money(receipt.tax, cafe.currency)}</dd></div>
+              <div className="flex justify-between border-t-2 border-dashed border-brand-100 pt-2 text-xl font-black text-ink">
+                <dt>Total to pay</dt><dd className="tabular-nums">{money(receipt.total, cafe.currency)}</dd></div>
+            </dl>
+            <p className="rounded-2xl bg-accent-50 px-4 py-3 text-center text-sm font-extrabold text-accent-700">
+              💳 Pay at counter{cafe.upi_id ? ` or UPI: ${cafe.upi_id}` : ""} · Quote token #{receipt.token}
+            </p>
+          </div>
+        </section>
+      )}
 
       <section className="relative overflow-hidden rounded-[2rem] bg-gradient-to-br from-brand-700 via-brand-600 to-brand-500 px-6 py-10 text-center text-white shadow-pop">
         <div className="pointer-events-none absolute -right-14 -top-14 h-48 w-48 rounded-full bg-white/10" aria-hidden="true" />
