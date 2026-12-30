@@ -393,13 +393,41 @@ async function createOrder(fd: FormData, source: string, paidMethod?: string, ow
   const subtotal = +lines.reduce((a: number, l: any) => a + Number(l.item.price) * l.qty, 0).toFixed(2);
   const tax = +(subtotal * Number(cafe.tax_percent) / 100).toFixed(2);
   const total = +(subtotal + tax).toFixed(2);
-  // Generate the id server-side so anon needs no SELECT on orders
-  // (a public read policy would expose every café's customer orders).
+  const customerName = clean(fd.get("customer_name"), 80) || null;
+  const tableNo = clean(fd.get("table_no"), 20) || null;
+  if (source === "qr") {
+    // Guest QR orders go through a SECURITY DEFINER RPC that inserts the
+    // order + items atomically and re-validates cafe/items/prices in SQL.
+    // Direct anon inserts fail with "permission denied for table orders"
+    // (FK/policy checks against orders, which anon must not be able to
+    // read), and a public read policy would expose every café's orders.
+    const { data, error } = await s.rpc("create_qr_order", {
+      p_cafe_id: cafeId,
+      p_customer_name: customerName,
+      p_table_no: tableNo,
+      p_lines: lines.map((l: any) => ({ menu_item_id: l.item.id, qty: l.qty })),
+    });
+    if (error) return { error: error.message };
+    const r: any = data || {};
+    if (!r.order_id) return { error: "Order could not be placed. Please try again." };
+    return {
+      order: { id: r.order_id }, cafe,
+      total: Number(r.total ?? total),
+      subtotal: Number(r.subtotal ?? subtotal),
+      tax: Number(r.tax ?? tax),
+      customerName, tableNo,
+      lines: Array.isArray(r.lines) && r.lines.length
+        ? r.lines.map((l: any) => ({ name: l.name, qty: Number(l.qty), price: Number(l.price) }))
+        : lines.map((l: any) => ({ name: l.item.name, qty: l.qty, price: Number(l.item.price) })),
+      placedAt: new Date().toISOString(),
+    };
+  }
+  // Counter/aggregator orders: owner-authenticated direct insert.
   const orderId = randomUUID();
   const { error } = await s.from("orders").insert({
     id: orderId, cafe_id: cafeId,
-    customer_name: clean(fd.get("customer_name"), 80) || null,
-    table_no: clean(fd.get("table_no"), 20) || null,
+    customer_name: customerName,
+    table_no: tableNo,
     source, subtotal, tax, total,
     status: source === "qr" ? "new" : "done",
     payment_status: paidMethod ? "paid" : "unpaid",
@@ -415,8 +443,7 @@ async function createOrder(fd: FormData, source: string, paidMethod?: string, ow
   if (e2) return { error: e2.message };
   return {
     order: { id: orderId }, cafe, total, subtotal, tax,
-    customerName: clean(fd.get("customer_name"), 80) || null,
-    tableNo: clean(fd.get("table_no"), 20) || null,
+    customerName, tableNo,
     lines: lines.map((l: any) => ({ name: l.item.name, qty: l.qty, price: Number(l.item.price) })),
     placedAt: new Date().toISOString(),
   };
