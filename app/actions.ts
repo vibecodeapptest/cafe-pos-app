@@ -62,6 +62,7 @@ async function ownerCafe() {
   const { data: { user } } = await s.auth.getUser();
   if (!user) redirect("/login");
   const sel = (await cookies()).get("selected_cafe")?.value;
+  if (sel === "new") return { s, user, cafe: null };
   let q = s.from("cafes").select("*").eq("owner_id", user.id);
   if (sel) q = q.eq("id", sel);
   const { data: cafe } = await q.order("created_at").limit(1).maybeSingle();
@@ -81,7 +82,7 @@ export async function selectCafe(fd: FormData) {
   const id = clean(fd.get("cafe_id"), 64);
   const c = await cookies();
   if (!id) {
-    c.delete("selected_cafe");
+    c.set("selected_cafe", "new", cookieOpts);
   } else {
     // Only select an outlet this owner actually owns.
     const { data } = await s.from("cafes").select("id").eq("id", id).eq("owner_id", user.id).maybeSingle();
@@ -179,9 +180,12 @@ const TEMPLATE: [string, number, string, boolean][] = [
 export async function seedTemplate() {
   const { s, cafe } = await ownerCafe();
   if (!cafe) redirect("/dashboard?error=" + enc("Set up cafe first"));
-  const { error } = await s.from("menu_items").insert(
-    TEMPLATE.map(([name, price, category, is_veg]) => ({ cafe_id: cafe.id, name, price, category, is_veg, available: true }))
-  );
+  const { data: existing } = await s.from("menu_items").select("name").eq("cafe_id", cafe.id);
+  const have = new Set((existing || []).map((i: any) => i.name.toLowerCase()));
+  const rows = TEMPLATE.filter(([name]) => !have.has(name.toLowerCase()))
+    .map(([name, price, category, is_veg]) => ({ cafe_id: cafe.id, name, price, category, is_veg, available: true }));
+  if (!rows.length) redirect("/dashboard/menu?message=" + enc("Goa template already added."));
+  const { error } = await s.from("menu_items").insert(rows);
   if (error) redirect("/dashboard/menu?error=" + enc(error.message));
   revalidatePath("/dashboard/menu");
   redirect("/dashboard/menu?message=" + enc("Goa cafe template added."));
@@ -227,14 +231,28 @@ async function createOrder(fd: FormData, source: string, paidMethod?: string, ow
     }))
   );
   if (e2) return { error: e2.message };
-  return { order: { id: orderId }, cafe, total };
+  return {
+    order: { id: orderId }, cafe, total, subtotal, tax,
+    customerName: clean(fd.get("customer_name"), 80) || null,
+    tableNo: clean(fd.get("table_no"), 20) || null,
+    lines: lines.map((l: any) => ({ name: l.item.name, qty: l.qty, price: Number(l.item.price) })),
+    placedAt: new Date().toISOString(),
+  };
 }
 
 export async function placePublicOrder(fd: FormData) {
   const slug = slugify(clean(fd.get("slug"), 80));
   const r: any = await createOrder(fd, "qr");
   if (r.error) redirect(`/menu/${slug}?error=${enc(r.error)}`);
-  redirect(`/menu/${slug}?message=${enc("Order placed! Show this screen at counter. Total ₹" + r.total)}`);
+  // Receipt data for the customer's own confirmation screen only — no
+  // sensitive data (no ids beyond the short token, no contact details).
+  const receipt = Buffer.from(JSON.stringify({
+    token: String(r.order.id).replace(/[^a-z0-9]/gi, "").slice(0, 8).toUpperCase(),
+    table: r.tableNo, name: r.customerName, items: r.lines,
+    subtotal: r.subtotal, tax: r.tax, taxPercent: Number(r.cafe.tax_percent) || 0,
+    total: r.total, at: r.placedAt,
+  }), "utf8").toString("base64url");
+  redirect(`/menu/${r.cafe.slug}?receipt=${receipt}${r.tableNo ? `&table=${enc(r.tableNo)}` : ""}`);
 }
 
 export async function counterOrder(fd: FormData) {
@@ -249,7 +267,7 @@ export async function counterOrder(fd: FormData) {
   const r: any = await createOrder(fd, src, method, cafe.id);
   if (r.error) redirect("/dashboard/counter?error=" + enc(r.error));
   revalidatePath("/dashboard");
-  redirect("/dashboard/counter?message=" + enc("Bill paid. Total ₹" + r.total));
+  redirect("/dashboard/counter?message=" + enc("Bill paid. Total ₹" + Number(r.total).toFixed(2)));
 }
 
 export async function updateOrder(fd: FormData) {
